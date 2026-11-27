@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnimatedSticker, createStaticSticker } from '../src/convert.js';
@@ -33,4 +34,12 @@ test('figurinha estática leva o nome do pacote no EXIF', async () => {
 test('sem metadados o arquivo não ganha EXIF', async () => {
   const result = await createStaticSticker(await syntheticImage());
   assert.equal(readStickerMetadata(result.sticker), undefined);
+});
+
+test('figurinha com som leva o SHA-256 do áudio no EXIF (sound-sha256), senão o WhatsApp não toca', async () => {
+  const result = await createAnimatedSticker(await syntheticVideo(2), { withAudio: true, meta: META });
+  assert.ok(result.audio);
+  const expected = createHash('sha256').update(result.audio).digest('base64');
+  assert.equal(readStickerMetadata(result.sticker)?.['sound-sha256'], expected);
+  checkMetadata(result.sticker);
 });
