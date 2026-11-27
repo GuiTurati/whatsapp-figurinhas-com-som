@@ -15,6 +15,8 @@ import { sendSoundSticker } from './sound-sticker.js';
 // ---------------------------------------------------------------- configuração (.env)
 const AUTH_DIR = process.env.AUTH_DIR || './sessao';
 const QR_PORT = Number(process.env.QR_PORT || 3999);
+/** Número do bot (só dígitos): vincula por código de 8 caracteres em vez de QR. */
+const PAIRING_NUMBER = (process.env.PAIRING_NUMBER ?? '').replace(/\D/g, '');
 /** Números (DDI+DDD+número, só dígitos) que podem usar o bot. Vazio = qualquer pessoa. */
 const ALLOWED = new Set((process.env.ALLOWED_NUMBERS ?? '').split(/[,;\s]+/).map(n => n.replace(/\D/g, '')).filter(Boolean));
 /** Nome mostrado ao tocar na figurinha (metadados EXIF). */
@@ -219,8 +221,16 @@ async function connect(): Promise<void> {
   const current = makeWASocket({ auth: state, logger, markOnlineOnConnect: false, syncFullHistory: false });
   socket = current;
   current.ev.on('creds.update', () => { saveCreds().catch(error => logError('Não consegui salvar a sessão:', error)); });
+  let pairingRequested = false;
   current.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
-    if (qr) {
+    if (qr && PAIRING_NUMBER && !state.creds.registered) {
+      if (!pairingRequested) {
+        pairingRequested = true;
+        current.requestPairingCode(PAIRING_NUMBER)
+          .then(code => log(`CÓDIGO DE VINCULAÇÃO: ${code}  (Aparelhos conectados › Conectar um aparelho › Conectar com número de telefone)`))
+          .catch(error => logError('Não consegui pedir o código de vinculação:', error));
+      }
+    } else if (qr) {
       setQr(qr);
       startQrPage(QR_PORT);
       console.log('\nEscaneie o QR no WhatsApp: Configurações › Aparelhos conectados › Conectar um aparelho');
