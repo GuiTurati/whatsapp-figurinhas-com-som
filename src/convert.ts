@@ -107,7 +107,9 @@ async function extractAudio(source: string, seconds: number, output: string): Pr
   const fadeOut = Math.max(0, seconds - 0.12).toFixed(3);
   const { stderr } = await ffmpeg(['-loglevel', 'info', '-t', seconds.toFixed(3), '-i', source,
     '-map', '0:a:0', '-vn', '-sn', '-dn', '-ac', '1', '-ar', '48000',
-    '-af', `afade=t=in:d=0.02,afade=t=out:st=${fadeOut}:d=0.12,volumedetect`,
+    // first_pts=0: vídeo cujo áudio começa no zero (ex.: trilha da galeria Samsung) gerava Ogg com
+    // início negativo, e o WhatsApp mostra "não foi possível reproduzir o som".
+    '-af', `aresample=async=1:first_pts=0,afade=t=in:d=0.02,afade=t=out:st=${fadeOut}:d=0.12,volumedetect`,
     '-c:a', 'libopus', '-b:a', '64k', '-application', 'audio', '-map_metadata', '-1', '-f', 'ogg', output], 60_000);
   const audio = await readFile(output);
   if (!audio.length) throw new ConversionError('O áudio saiu vazio.');

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
@@ -110,5 +111,16 @@ test('foto vira figurinha estática 512×512 até 100 KB', async () => {
     const info = await probe(path);
     assert.equal(info.width, 512);
     assert.equal(info.height, 512);
+  });
+});
+
+test('áudio da figurinha com som nunca começa em tempo negativo (o WhatsApp não toca)', async () => {
+  const { audio } = await createAnimatedSticker(await syntheticVideo(2), { withAudio: true });
+  assert.ok(audio);
+  await withTempDir(async dir => {
+    const file = join(dir, 'a.ogg');
+    await writeFile(file, audio);
+    const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=start_time', '-of', 'csv=p=0', file]).toString();
+    assert.ok(Number(out) >= 0, `start_time ${out.trim()}`);
   });
 });
