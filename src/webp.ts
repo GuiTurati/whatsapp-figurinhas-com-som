@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-export type StickerMetadata = { packName: string; publisher?: string; emojis?: string[] };
+/** soundSha256: SHA-256 (base64) do Ogg da figurinha com som; é assim que o WhatsApp liga a imagem ao áudio. */
+export type StickerMetadata = { packName: string; publisher?: string; emojis?: string[]; soundSha256?: string };
 
 function chunk(type: string, payload: Buffer): Buffer {
   const header = Buffer.alloc(8);
@@ -20,6 +21,7 @@ export function addStickerMetadata(webp: Buffer, meta: StickerMetadata): Buffer 
     'sticker-pack-name': meta.packName,
     'sticker-pack-publisher': meta.publisher ?? '',
     emojis: meta.emojis ?? [''],
+    ...(meta.soundSha256 && { 'sound-sha256': meta.soundSha256 }),
   }), 'utf8');
   // TIFF little-endian com um único campo: tag 0x5741, tipo UNDEFINED, valor no offset 22.
   const tiff = Buffer.from([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00,

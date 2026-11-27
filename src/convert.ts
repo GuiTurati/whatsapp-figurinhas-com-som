@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ConversionError, ffmpeg, mapLimit, PARALLEL, probe, ToolError, withTempDir } from './ffmpeg.js';
@@ -58,7 +59,7 @@ const LADDER: readonly (readonly [number, number, number])[] = [
 ];
 
 function withMetadata(webp: Buffer, meta?: StickerMetadata): Buffer {
-  return meta?.packName || meta?.publisher ? addStickerMetadata(webp, meta) : webp;
+  return meta?.packName || meta?.publisher || meta?.soundSha256 ? addStickerMetadata(webp, meta) : webp;
 }
 
 function checkInput(input: Buffer): void {
@@ -213,7 +214,7 @@ export async function createAnimatedSticker(input: Buffer, options: StickerOptio
     for (let i = first; i < LADDER.length && !sticker; i++) {
       const output = join(dir, `final-${i}.webp`), step = LADDER[i]!;
       const size = await timed(`codificar (degrau ${i + 1})`, () => encodeWebp(base, output, stepFilter(fit, step, w, h), step[1]));
-      if (size <= limit) sticker = withMetadata(await readFile(output), options.meta);
+      if (size <= limit) sticker = await readFile(output);
     }
     if (!sticker) throw new ConversionError('Não consegui deixar a animação abaixo de 500 KB. Tente um trecho mais curto.');
 
@@ -222,6 +223,8 @@ export async function createAnimatedSticker(input: Buffer, options: StickerOptio
     if (webp.width !== STICKER_SIZE || webp.height !== STICKER_SIZE) throw new ToolError(`Figurinha saiu com ${webp.width}×${webp.height}.`);
 
     const audio = await audioTask;
+    const soundSha256 = audio?.audio && createHash('sha256').update(audio.audio).digest('base64');
+    sticker = withMetadata(sticker, soundSha256 ? { packName: '', ...options.meta, soundSha256 } : options.meta);
     return {
       sticker, animated: true, durationMs: webp.durationMs,
       trimmed: (info.durationSec ?? 0) > MAX_SECONDS + 0.05, hasAudio: info.hasAudio,
